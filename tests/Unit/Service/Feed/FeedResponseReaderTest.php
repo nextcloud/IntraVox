@@ -159,6 +159,36 @@ class FeedResponseReaderTest extends TestCase {
         $this->assertStringStartsWith('2026-03-05', $this->reader->normaliseDate('5 March 2026'));
     }
 
+    /**
+     * Talk and Deck timestamp in epoch seconds, and DateTime read "1757500000"
+     * as the clock time 17:57:50 in the year 0000 — so every item from those
+     * APIs sorted below the rest of the feed instead of at the top.
+     */
+    public function testEpochSecondsAreReadAsATimestamp(): void {
+        foreach ([1757500000, 1700000000] as $epoch) {
+            $this->assertSame($epoch, strtotime($this->reader->normaliseDate((string) $epoch)));
+        }
+    }
+
+    /** A bare year is a date, not an epoch: it must not land in 1970. */
+    public function testAShortNumberIsNotTreatedAsAnEpoch(): void {
+        $this->assertStringStartsNotWith('1970', $this->reader->normaliseDate('2024'));
+    }
+
+    /**
+     * A widget showing the time must only do so when the source gave one:
+     * a date-only value becomes midnight UTC and a missing one becomes "now",
+     * and neither is a clock time worth printing.
+     */
+    public function testOnlyARealTimeOfDayCountsAsHavingATime(): void {
+        foreach (['2026-11-06T12:15:00Z', '2026-11-06T00:00:00+01:00', 'Fri, 06 Nov 2026 12:15:00 +0000', '1757500000'] as $input) {
+            $this->assertTrue($this->reader->dateHasTime($input), "'$input' carries a time");
+        }
+        foreach (['', '2026-11-06', '6 November 2026', '2024', 'volstrekte onzin'] as $input) {
+            $this->assertFalse($this->reader->dateHasTime($input), "'$input' carries no time");
+        }
+    }
+
     /** An unparseable date must not make the item disappear. */
     public function testAnUnparseableDateFallsBackToNowRatherThanFailing(): void {
         foreach (['', 'volstrekte onzin'] as $input) {
@@ -166,6 +196,94 @@ class FeedResponseReaderTest extends TestCase {
             $this->assertNotSame('', $out);
             $this->assertNotFalse(strtotime($out), "'$input' must still yield a usable date");
         }
+    }
+
+    /**
+     * The Moodle, Canvas and Brightspace fetchers used to build their dates by
+     * hand. They now pass the raw value through normaliseDate() and
+     * dateHasTime() like every other source, so these are the shapes those
+     * APIs send. Moodle reports "not set" as 0, which must read as "no date"
+     * (now, without a time to show) rather than 1 January 1970.
+     */
+    public function testLmsDateShapesNormaliseAndReportTheirTime(): void {
+        // Moodle: epoch seconds, cast to a string by the fetcher.
+        $this->assertSame(1757500000, strtotime($this->reader->normaliseDate('1757500000')));
+        $this->assertTrue($this->reader->dateHasTime('1757500000'));
+
+        // Moodle's "not set" is 0, and a missing field arrives as ''.
+        foreach (['0', ''] as $unset) {
+            $out = $this->reader->normaliseDate($unset);
+            $this->assertStringStartsNotWith('1970', $out, "'$unset' is not the epoch");
+            $this->assertLessThan(5, abs(time() - strtotime($out)), "'$unset' falls back to now");
+            $this->assertFalse($this->reader->dateHasTime($unset), "'$unset' has no time to show");
+        }
+
+        // Canvas sends Z, Brightspace adds fractional seconds: the same instant.
+        foreach (['2026-11-06T14:30:00Z', '2026-11-06T14:30:00.000Z'] as $iso) {
+            $out = $this->reader->normaliseDate($iso);
+            $this->assertSame(strtotime('2026-11-06T14:30:00Z'), strtotime($out), "'$iso' keeps its instant");
+            $this->assertTrue($this->reader->dateHasTime($iso), "'$iso' carries a time");
+        }
+    }
+
+    public function testAUrlTemplateBuildsOneLinkOutOfSeveralFields(): void {
+        $this->assertSame(
+            '/call/a1b2c3d4#message_12345',
+            $this->reader->expandUrlTemplate('/call/{token}#message_{id}', ['token' => 'a1b2c3d4', 'id' => 12345])
+        );
+        $this->assertSame(
+            '/boards/7',
+            $this->reader->expandUrlTemplate('/boards/{board.id}', ['board' => ['id' => 7]])
+        );
+        $this->assertSame('/apps/forms', $this->reader->expandUrlTemplate('/apps/forms', ['id' => 1]));
+    }
+
+    /**
+     * A hole in the middle of the pattern would still be a link, and /call/#message_
+     * goes somewhere — just not to the item the reader clicked.
+     *
+     * false is the one that bites in practice: it is scalar, and (string) false
+     * is "", so it fills the slot with nothing unless it is refused by type.
+     * Nextcloud's own OCS payloads use it freely for "no value here".
+     */
+    public function testATemplateWithAnUnresolvedPlaceholderYieldsNoUrl(): void {
+        $template = '/call/{token}#message_{id}';
+
+        foreach ([null, '', ['a'], false, true] as $id) {
+            $item = ['token' => 'a1b2c3d4'];
+            if ($id !== null) {
+                $item['id'] = $id;
+            }
+            $this->assertSame('', $this->reader->expandUrlTemplate($template, $item), var_export($id, true));
+        }
+    }
+
+    /**
+     * The values come from an external API. A field may fill the slot it was
+     * given; it may not add path segments or a query string to the pattern.
+     */
+    public function testATemplateValueIsEncodedIntoItsOwnSlot(): void {
+        $this->assertSame(
+            '/f/..%2F..%2Fadmin%3Fx%3D1',
+            $this->reader->expandUrlTemplate('/f/{hash}', ['hash' => '../../admin?x=1'])
+        );
+    }
+
+    /**
+     * Encoding is not enough on its own. rawurlencode() leaves "." and ".."
+     * untouched — they are unreserved characters — so a value that is nothing but
+     * dots survives intact and the browser resolves it as "go up one level",
+     * moving the link elsewhere on the host without adding a character the
+     * encoder would have caught.
+     */
+    public function testATemplateValueCannotWalkUpTheUrl(): void {
+        foreach (['..', '.', '...'] as $value) {
+            $this->assertSame('', $this->reader->expandUrlTemplate('/call/{token}/x', ['token' => $value]), $value);
+        }
+
+        // Dots inside a longer value are just characters: slashes are encoded, so
+        // the value can never break out of the one segment it was given.
+        $this->assertSame('/call/a..b/x', $this->reader->expandUrlTemplate('/call/{token}/x', ['token' => 'a..b']));
     }
 
     /**

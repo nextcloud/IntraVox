@@ -4,9 +4,9 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: IntraVox 3.1.0\n"
+"Project-Id-Version: IntraVox 3.2.0\n"
 "Report-Msgid-Bugs-To: translations@nextcloud.com\n"
-"POT-Creation-Date: 2026-09-22 16:49+0000\n"
+"POT-Creation-Date: 2026-12-04 10:36+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -468,6 +468,9 @@ msgid "Browse media …"
 msgstr ""
 
 msgid "Bugs"
+msgstr ""
+
+msgid "Builds a link out of several fields. Used instead of URL field when filled."
 msgstr ""
 
 msgid "Bullet list"
@@ -1583,6 +1586,9 @@ msgstr ""
 msgid "Glossy editorial (serif)"
 msgstr ""
 
+msgid "Go straight to the source instead of a preview"
+msgstr ""
+
 msgid "Go to Administration settings"
 msgstr ""
 
@@ -1747,6 +1753,9 @@ msgid "Inactive"
 msgstr ""
 
 msgid "Include comments and reactions"
+msgstr ""
+
+msgid "Include time"
 msgstr ""
 
 msgid "Includes these pages:"
@@ -3969,6 +3978,9 @@ msgid "Uploading ZIP file …"
 msgstr ""
 
 msgid "URL field"
+msgstr ""
+
+msgid "URL template"
 msgstr ""
 
 msgid "URL:"
