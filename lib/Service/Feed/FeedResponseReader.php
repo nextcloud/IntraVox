@@ -214,6 +214,34 @@ final class FeedResponseReader {
     }
 
     /**
+     * A feed item's link, or '' when it is not one a reader should follow.
+     *
+     * Item links come from upstream systems (an RSS <link>, a REST field, an
+     * LMS or SharePoint web URL) and end up as the href of an anchor that a
+     * widget may follow on a plain click. Only web links and relative paths
+     * pass; anything else, javascript: and data: first among them, yields ''
+     * and the item renders without a link (FeedItem.vue).
+     *
+     * Browsers drop tabs and newlines inside a URL and trim leading spaces, so
+     * "java\tscript:" still runs as javascript:. Surrounding spaces are trimmed
+     * here as well; a link that still contains a control character is refused
+     * rather than cleaned.
+     */
+    public function safeItemUrl(mixed $url): string {
+        if (!is_string($url)) {
+            return '';
+        }
+        $url = trim($url, ' ');
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
+            return '';
+        }
+        if (preg_match('/^([a-zA-Z][a-zA-Z0-9+.\-]*):/', $url, $scheme) === 1) {
+            return in_array(strtolower($scheme[1]), ['http', 'https'], true) ? $url : '';
+        }
+        return $url;
+    }
+
+    /**
      * Resolve a dot-notation path in a JSON array.
      * E.g., "data.items" resolves $data['data']['items'].
      * E.g., "author.name" resolves $item['author']['name'].

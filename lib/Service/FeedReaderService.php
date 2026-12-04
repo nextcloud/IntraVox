@@ -372,6 +372,17 @@ class FeedReaderService {
      * Filter items by keyword and sort by field/order.
      */
     private function filterAndSortItems(array $items, string $sortBy, string $sortOrder, string $filterKeyword): array {
+        // Every list this service returns passes through here, fresh or from
+        // the cache, so this is where an item's link is held to http(s) or a
+        // relative path. Doing it at fetch time would leave lists cached before
+        // the check unchecked until they expire.
+        foreach ($items as &$item) {
+            if (is_array($item)) {
+                $item['url'] = $this->responses->safeItemUrl($item['url'] ?? '');
+            }
+        }
+        unset($item);
+
         // Filter by keyword (case-insensitive search in title + excerpt)
         if ($filterKeyword !== '') {
             $keyword = mb_strtolower($filterKeyword);
@@ -2013,6 +2024,12 @@ class FeedReaderService {
             $url = $urlTemplate !== ''
                 ? $this->responses->expandUrlTemplate($urlTemplate, $raw)
                 : ($this->responses->resolvePath($raw, $mapping['url'] ?? 'url') ?? '');
+            // A URL field that maps to an id or an object is no link. Under
+            // strict_types the check below would otherwise throw a TypeError,
+            // which the feed's \Exception handling does not catch.
+            if (!is_string($url)) {
+                $url = '';
+            }
             // Make relative URLs absolute
             if ($url && !str_starts_with($url, 'http')) {
                 $url = $baseUrl . '/' . ltrim($url, '/');

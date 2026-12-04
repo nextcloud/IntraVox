@@ -199,6 +199,41 @@ class FeedResponseReaderTest extends TestCase {
     }
 
     /**
+     * A feed item's link is followed by the reader's browser, so it may only be
+     * a web link or a relative path. Browsers drop tabs and newlines inside a
+     * URL and trim leading spaces, which is why "java\tscript:" still runs as
+     * javascript: and must be refused as well.
+     *
+     * @return array<string, array{0: mixed, 1: string}>
+     */
+    public static function itemUrls(): array {
+        return [
+            'https' => ['https://jira.example.com/browse/KEY-1', 'https://jira.example.com/browse/KEY-1'],
+            'http' => ['http://intranet.example.com/news/1', 'http://intranet.example.com/news/1'],
+            'upper-case scheme' => ['HTTPS://example.com/a', 'HTTPS://example.com/a'],
+            'relative path' => ['/apps/formvox/edit/12', '/apps/formvox/edit/12'],
+            'relative, no slash' => ['news/12', 'news/12'],
+            'surrounding spaces' => ['  https://example.com/a ', 'https://example.com/a'],
+            'empty' => ['', ''],
+            'null' => [null, ''],
+            'array' => [['href' => '/x'], ''],
+            'javascript' => ['javascript:alert(1)', ''],
+            'mixed-case javascript' => ['JaVaScRiPt:alert(1)', ''],
+            'javascript with a tab' => ["java\tscript:alert(1)", ''],
+            'javascript with a newline' => ["java\nscript:alert(1)", ''],
+            'leading space javascript' => [' javascript:alert(1)', ''],
+            'data' => ['data:text/html,<script>alert(1)</script>', ''],
+            'vbscript' => ['vbscript:msgbox(1)', ''],
+            'mailto' => ['mailto:someone@example.com', ''],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('itemUrls')]
+    public function testItemLinksKeepOnlyWebSchemes(mixed $input, string $expected): void {
+        $this->assertSame($expected, $this->reader->safeItemUrl($input));
+    }
+
+    /**
      * The Moodle, Canvas and Brightspace fetchers used to build their dates by
      * hand. They now pass the raw value through normaliseDate() and
      * dateHasTime() like every other source, so these are the shapes those

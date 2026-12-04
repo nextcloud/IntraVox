@@ -71,4 +71,43 @@ class FeedItemMappingTest extends TestCase {
         $this->assertSame('Standup', $items[0]['title']);
         $this->assertSame('', $items[0]['url']);
     }
+
+    /**
+     * A URL field that maps to something other than a string (an id, an
+     * object) must not take the whole feed down. Under strict_types the
+     * relative-URL check threw a TypeError that the feed's own error handling,
+     * which catches \Exception, did not catch.
+     */
+    public function testANonStringUrlFieldYieldsAnItemWithoutALink(): void {
+        $items = $this->map(
+            [['subject' => 'Standup', 'self' => 42], ['subject' => 'Retro', 'self' => ['href' => '/x']]],
+            ['items' => '', 'title' => 'subject', 'url' => 'self', 'urlTemplate' => '']
+        );
+
+        $this->assertCount(2, $items);
+        $this->assertSame('', $items[0]['url']);
+        $this->assertSame('', $items[1]['url']);
+    }
+
+    /**
+     * Every list the service returns, fresh or from the cache, passes through
+     * filterAndSortItems. That is where an item's link is held to http(s) or a
+     * relative path: a widget can follow a link on a plain click, so a
+     * javascript: link from an upstream system would run in the reader's
+     * session. Such an item keeps its place without a link.
+     */
+    public function testTheReturnedListCarriesOnlyWebLinks(): void {
+        $service = (new \ReflectionClass(FeedReaderService::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty(FeedReaderService::class, 'responses'))
+            ->setValue($service, new FeedResponseReader());
+
+        $items = (new \ReflectionMethod(FeedReaderService::class, 'filterAndSortItems'))->invoke($service, [
+            ['title' => 'Safe', 'url' => 'https://jira.example.com/browse/KEY-1', 'date' => '2026-11-06T10:00:00+00:00'],
+            ['title' => 'Script', 'url' => 'javascript:alert(document.cookie)', 'date' => '2026-11-05T10:00:00+00:00'],
+            ['title' => 'Hidden', 'url' => "java\tscript:alert(1)", 'date' => '2026-11-04T10:00:00+00:00'],
+        ], 'date', 'desc', '');
+
+        $this->assertSame(['Safe', 'Script', 'Hidden'], array_column($items, 'title'));
+        $this->assertSame(['https://jira.example.com/browse/KEY-1', '', ''], array_column($items, 'url'));
+    }
 }
