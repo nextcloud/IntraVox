@@ -4,10 +4,50 @@ All notable changes to IntraVox will be documented in this file.
 
 IntraVox is a Nextcloud intranet page builder.
 
-## [3.2.0] - Unreleased
+## [3.2.0] - 2026-12-04 — Feed links built from fields, and feeds that ask only for what they may
+
+An interim release on top of 3.1.2: security fixes, and the feed connection
+improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
+(Magenta ApS) ([#138](https://github.com/nextcloud/IntraVox/pull/138)).
+
+### Added
+
+- **Build a feed item's link from several fields.**
+  ([#114](https://github.com/nextcloud/IntraVox/issues/114)) A custom REST
+  connection can now set a URL template, such as `/call/{token}#message_{id}`,
+  for APIs that return the parts of a link rather than the link itself. Each
+  value is percent-encoded into its own slot, and an item whose template cannot
+  be filled stays in the feed without a link. See the feed widget
+  documentation for Talk and FormVox examples, and for what a shared connection
+  account shows to readers.
+- **Open connection items at their source.** A feed widget on a connection
+  (Jira, Confluence, a custom REST API, …) can open an item's link directly
+  instead of the preview popup: *Go straight to the source instead of a
+  preview*. New widgets do this by default; existing widgets keep the popup.
+  RSS items always open the popup.
+- **Show the time of day next to the date.** *Include time* adds the time, in
+  the reader's own time zone, for items whose source gave one. Items with only
+  a date keep showing the date alone.
+
+### Changed
+
+- **Feed dates from Moodle, Canvas and Brightspace** go through the same date
+  handling as every other source. A missing date no longer shows as the moment
+  the feed was fetched, a Moodle date of 0 no longer shows as 1 January 1970,
+  and timestamps in epoch seconds are read correctly from any source.
 
 ### Security
 
+- **Reading a feed through a connection requires access to the intranet.**
+  Being logged in to Nextcloud is no longer enough: the feed, preview, article
+  and image endpoints require access to IntraVox, or administrator rights,
+  because a connection fetches with its stored credentials.
+- **A public share's feeds stay within what the shared pages show.** A request
+  on a share can no longer name a list, project, course or forum that the
+  shared pages do not configure.
+- **Feed item links are web links.** A link from an upstream system is only
+  used when it is an http(s) or relative link; anything else leaves the item
+  without a link.
 - **SVG cleaning is updated to svg-sanitize 1.1.1.** IntraVox cleans every SVG
   with this library: images uploaded to a page, images in an imported ZIP, and
   SVG images in feeds. Version 0.22.0 had three published advisories
@@ -16,6 +56,19 @@ IntraVox is a Nextcloud intranet page builder.
   mixed-case attribute name could skip. 1.1.1 fixes these and the advisories
   published after them. SVGs are cleaned when they arrive, so files uploaded
   before this update are not cleaned again.
+
+### Fixed
+
+- **Feed widgets in a side column or the header row load on a public share**,
+  and so do Moodle course and forum feeds on a share: the share's check no
+  longer misses those widgets or refuses numeric ids.
+- **A REST connection whose URL field is not text** no longer breaks the feed;
+  the item is shown without a link.
+
+### Dependencies
+
+- vue 3.5.46, axios 1.21.1 and brace-expansion 5.1.0, which are in the shipped
+  bundle, plus build-time packages (npm audit).
 
 ## [3.1.2] - 2026-09-25 — Public pages that load, and editors that match Nextcloud
 
