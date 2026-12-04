@@ -131,4 +131,65 @@ class FeedReaderAdminGateTest extends TestCase {
 
         $this->assertSame(Http::STATUS_OK, $res->getStatus());
     }
+
+    // The feed reads run with stored connection credentials (an app token, an
+    // admin web-service token), so being logged in is not enough: the caller
+    // needs IntraVox access. An administrator passes too, because the admin
+    // settings call the preview and the connection list, and an administrator
+    // need not be a member of the IntraVox team folder.
+
+    /** @return array<string, array{0: string}> */
+    public static function feedReads(): array {
+        return [
+            'getFeed' => ['getFeed'],
+            'getPreview' => ['getPreview'],
+            'getFeedBatch' => ['getFeedBatch'],
+            'getArticle' => ['getArticle'],
+            'getConnections' => ['getConnections'],
+            'proxyImage' => ['proxyImage'],
+        ];
+    }
+
+    /** A controller whose request answers every parameter with its default. */
+    private function makeFeedReadController(string $userId, bool $isAdmin, bool $hasAccess, FeedReaderService $service): FeedReaderController {
+        $this->groupManager = $this->createMock(IGroupManager::class);
+        $this->groupManager->method('isAdmin')->willReturn($isAdmin);
+        $this->request = $this->createMock(IRequest::class);
+        $this->request->method('getParam')->willReturnCallback(fn (string $key, mixed $default = null): mixed => $default);
+        $this->userSession = $this->createMock(IUserSession::class);
+        $user = $this->createMock(IUser::class);
+        $user->method('getUID')->willReturn($userId);
+        $this->userSession->method('getUser')->willReturn($user);
+        $this->permissionService = $this->createMock(PermissionService::class);
+        $this->permissionService->method('hasAccess')->willReturn($hasAccess);
+
+        return $this->construct($service, $userId);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('feedReads')]
+    public function testAFeedReadWithoutIntraVoxAccessIsRefusedBeforeTheService(string $endpoint): void {
+        $service = $this->createMock(FeedReaderService::class);
+        $service->expects($this->never())->method($this->anything());
+
+        $res = $this->makeFeedReadController('outsider', isAdmin: false, hasAccess: false, service: $service)->$endpoint();
+
+        $this->assertSame(Http::STATUS_FORBIDDEN, $res->getStatus());
+        $this->assertSame(['error' => 'Access denied'], $res->getData());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('feedReads')]
+    public function testAFeedReadWithIntraVoxAccessPassesTheGate(string $endpoint): void {
+        $res = $this->makeFeedReadController('member', isAdmin: false, hasAccess: true, service: $this->createMock(FeedReaderService::class))->$endpoint();
+
+        $this->assertNotSame(['error' => 'Access denied'], $res instanceof \OCP\AppFramework\Http\DataResponse ? $res->getData() : null);
+        $this->assertNotSame(Http::STATUS_UNAUTHORIZED, $res->getStatus());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('feedReads')]
+    public function testAnAdministratorOutsideTheTeamFolderPassesTheGate(string $endpoint): void {
+        $res = $this->makeFeedReadController('admin', isAdmin: true, hasAccess: false, service: $this->createMock(FeedReaderService::class))->$endpoint();
+
+        $this->assertNotSame(['error' => 'Access denied'], $res instanceof \OCP\AppFramework\Http\DataResponse ? $res->getData() : null);
+        $this->assertNotSame(Http::STATUS_UNAUTHORIZED, $res->getStatus());
+    }
 }

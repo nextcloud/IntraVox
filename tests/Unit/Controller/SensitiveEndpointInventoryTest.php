@@ -55,16 +55,16 @@ class SensitiveEndpointInventoryTest extends TestCase {
 			'updateConfig',    // gated: denyUnlessIntraVoxAccess
 		],
 		'FeedReaderController' => [
-			'getArticle',        // reads the cache entry its own config addresses
-			'getConnections',    // names only to non-admins by design (FEED-CRED)
+			'getArticle',        // gated: denyUnlessFeedAccess (IntraVox access or admin)
+			'getConnections',    // gated: denyUnlessFeedAccess; names only to non-admins (FEED-CRED)
 			'getCourses',        // gated: denyUnlessIntraVoxAccess
-			'getFeed',           // caller's own config, no stored credential
-			'getFeedBatch',      // same, several at once
+			'getFeed',           // gated: denyUnlessFeedAccess; may run with stored credentials
+			'getFeedBatch',      // gated: denyUnlessFeedAccess; same, several at once
 			'getJiraProjects',   // gated: denyUnlessIntraVoxAccess
 			'getMoodleForums',   // gated: denyUnlessIntraVoxAccess
-			'getPreview',        // caller's own config, no stored credential
+			'getPreview',        // gated: denyUnlessFeedAccess; may run with stored credentials
 			'getSharePointLists',// gated: denyUnlessIntraVoxAccess
-			'proxyImage',        // HMAC-signed external URLs only
+			'proxyImage',        // gated: denyUnlessFeedAccess; HMAC-signed external URLs only
 		],
 		'LmsOAuthController' => [
 			'callback',        // bound to the session that started the flow

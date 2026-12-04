@@ -57,15 +57,33 @@ class FeedReaderController extends Controller {
      *
      * @return DataResponse
      */
+    /**
+     * The gate for the feed reads.
+     *
+     * Being logged in is not enough: a connection fetches with stored
+     * credentials (an app token, an administrator's web-service token), so a
+     * read on its behalf needs IntraVox access, the same as the connector
+     * helpers below. An administrator passes as well: the admin settings call
+     * the preview and the connection list, and an administrator need not be a
+     * member of the IntraVox team folder. Public shares do not come through
+     * here; PublicShareController serves them with its own checks.
+     */
+    private function denyUnlessFeedAccess(): ?DataResponse {
+        if ($this->userId === null) {
+            return new DataResponse(['error' => 'Authentication required'], Http::STATUS_UNAUTHORIZED);
+        }
+        if ($this->groupManager->isAdmin($this->userId) || $this->permissionService->hasAccess($this->userId)) {
+            return null;
+        }
+        return new DataResponse(['error' => 'Access denied'], Http::STATUS_FORBIDDEN);
+    }
+
     #[UserRateLimit(limit: 30, period: 60)]
     #[NoAdminRequired]
     #[NoCSRFRequired]
     public function getFeed(): DataResponse {
-        if ($this->userId === null) {
-            return new DataResponse(
-                ['error' => 'Authentication required'],
-                Http::STATUS_UNAUTHORIZED
-            );
+        if ($denied = $this->denyUnlessFeedAccess()) {
+            return $denied;
         }
 
         try {
@@ -102,11 +120,8 @@ class FeedReaderController extends Controller {
     #[UserRateLimit(limit: 30, period: 60)]
     #[NoAdminRequired]
     public function getPreview(): DataResponse {
-        if ($this->userId === null) {
-            return new DataResponse(
-                ['error' => 'Authentication required'],
-                Http::STATUS_UNAUTHORIZED
-            );
+        if ($denied = $this->denyUnlessFeedAccess()) {
+            return $denied;
         }
 
         try {
@@ -132,6 +147,9 @@ class FeedReaderController extends Controller {
     #[NoAdminRequired]
     #[NoCSRFRequired]
     public function proxyImage(): DataDownloadResponse|DataResponse {
+        if ($denied = $this->denyUnlessFeedAccess()) {
+            return $denied;
+        }
         return $this->handleProxyImage($this->userId);
     }
 
@@ -149,8 +167,8 @@ class FeedReaderController extends Controller {
     #[NoAdminRequired]
     #[NoCSRFRequired]
     public function getFeedBatch(): DataResponse {
-        if ($this->userId === null) {
-            return new DataResponse(['error' => 'Authentication required'], Http::STATUS_UNAUTHORIZED);
+        if ($denied = $this->denyUnlessFeedAccess()) {
+            return $denied;
         }
 
         return $this->handleFetchFeedBatch($this->userId);
@@ -169,8 +187,8 @@ class FeedReaderController extends Controller {
     #[NoAdminRequired]
     #[NoCSRFRequired]
     public function getArticle(): DataResponse {
-        if ($this->userId === null) {
-            return new DataResponse(['error' => 'Authentication required'], Http::STATUS_UNAUTHORIZED);
+        if ($denied = $this->denyUnlessFeedAccess()) {
+            return $denied;
         }
 
         return $this->handleFetchArticle($this->userId);
@@ -185,11 +203,8 @@ class FeedReaderController extends Controller {
     #[NoAdminRequired]
     #[NoCSRFRequired]
     public function getConnections(): DataResponse {
-        if ($this->userId === null) {
-            return new DataResponse(
-                ['error' => 'Authentication required'],
-                Http::STATUS_UNAUTHORIZED
-            );
+        if ($denied = $this->denyUnlessFeedAccess()) {
+            return $denied;
         }
 
         try {
