@@ -452,19 +452,17 @@ class PublicShareService {
             // feed guard asks this six times per feed, and the walk underneath
             // is the expensive part. @see SharePageReader
             foreach ($this->pageReader->pagesInside($node) as $page) {
-                foreach (($page['layout']['rows'] ?? []) as $row) {
-                    foreach (($row['widgets'] ?? []) as $widget) {
-                        if (($widget['type'] ?? null) !== $widgetType) {
-                            continue;
-                        }
+                foreach (self::widgetsOn($page) as $widget) {
+                    if (($widget['type'] ?? null) !== $widgetType) {
+                        continue;
+                    }
 
-                        $configured = $widget[$key] ?? null;
-                        foreach (is_array($configured) ? $configured : [$configured] as $value) {
-                            if (is_string($value) && $value !== '') {
-                                $values[$value] = true;
-                            } elseif (is_int($value)) {
-                                $values[(string)$value] = true;
-                            }
+                    $configured = $widget[$key] ?? null;
+                    foreach (is_array($configured) ? $configured : [$configured] as $value) {
+                        if (is_string($value) && $value !== '') {
+                            $values[$value] = true;
+                        } elseif (is_int($value)) {
+                            $values[(string)$value] = true;
                         }
                     }
                 }
@@ -477,7 +475,38 @@ class PublicShareService {
             return [];
         }
 
-        return array_keys($values);
+        // array_keys() turns a numeric string key back into an int, and the
+        // feed guard compares strictly against request values, which are
+        // strings: a published course 12 would refuse a request for "12".
+        return array_map('strval', array_keys($values));
+    }
+
+    /**
+     * Every widget on a page: the rows, both side columns and the header row.
+     *
+     * A widget in a side column or the header row is on the shared page as
+     * much as one in a row, so what it is configured with is published too.
+     *
+     * @return \Generator<int, array<string, mixed>>
+     */
+    private static function widgetsOn(array $page): \Generator {
+        $layout = is_array($page['layout'] ?? null) ? $page['layout'] : [];
+        $lists = [];
+        foreach (is_array($layout['rows'] ?? null) ? $layout['rows'] : [] as $row) {
+            $lists[] = is_array($row) ? ($row['widgets'] ?? []) : [];
+        }
+        foreach (['left', 'right'] as $side) {
+            $lists[] = $layout['sideColumns'][$side]['widgets'] ?? [];
+        }
+        $lists[] = $layout['headerRow']['widgets'] ?? [];
+
+        foreach ($lists as $widgets) {
+            foreach (is_array($widgets) ? $widgets : [] as $widget) {
+                if (is_array($widget)) {
+                    yield $widget;
+                }
+            }
+        }
     }
 
     /**
@@ -504,16 +533,14 @@ class PublicShareService {
             // asks this once per key too, and the walk underneath is the
             // expensive part.
             foreach ($this->pageReader->pagesInside($share->getNode()) as $page) {
-                foreach (($page['layout']['rows'] ?? []) as $row) {
-                    foreach (($row['widgets'] ?? []) as $widget) {
-                        if (($widget['type'] ?? null) !== $widgetType) {
-                            continue;
-                        }
+                foreach (self::widgetsOn($page) as $widget) {
+                    if (($widget['type'] ?? null) !== $widgetType) {
+                        continue;
+                    }
 
-                        $configured = $widget[$key] ?? null;
-                        if (is_array($configured) && $configured !== []) {
-                            $sets[self::canonicalise($configured)] = true;
-                        }
+                    $configured = $widget[$key] ?? null;
+                    if (is_array($configured) && $configured !== []) {
+                        $sets[self::canonicalise($configured)] = true;
                     }
                 }
             }

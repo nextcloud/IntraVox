@@ -186,4 +186,61 @@ class PublicShareFeedSelectorTest extends TestCase {
 
         $this->assertSame(Http::STATUS_OK, $response->getStatus());
     }
+
+    /**
+     * A non-empty value for a selector the share does not publish at all.
+     * The share pins the connection, but its widgets never name a list, a
+     * project, a course or a forum, so whoever holds the token must not pick
+     * one: the connection's stored credentials would read it. The frontend
+     * only ever sends the values a widget is configured with, so a published
+     * widget never sends a selector the share does not publish.
+     *
+     * The values pass buildConfigFromRequest's format checks, so the refusal
+     * comes from the share guard and not from input validation.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function unpublishedSelectors(): array {
+        return [
+            'contentType' => ['contentType', 'documents'],
+            'listId' => ['listId', 'payroll-2026'],
+            'jiraProject' => ['jiraProject', 'SECRET'],
+            'courseId' => ['courseId', '42'],
+            'moodleForumId' => ['moodleForumId', '7'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unpublishedSelectors')]
+    public function testANonEmptySelectorTheShareDoesNotPublishIsRefused(string $selector, string $value): void {
+        $this->publish(['connectionId' => ['conn-1']]);
+        $this->feedReader->expects($this->never())->method('fetchFeed');
+
+        $request = $this->requestWith(['sourceType' => 'custom', 'connectionId' => 'conn-1', $selector => $value]);
+        $response = $this->controller($request)->getFeedByShare('sometoken12345');
+
+        $this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unpublishedSelectors')]
+    public function testTheBatchRefusesTheSlotWithAnUnpublishedSelector(string $selector, string $value): void {
+        $this->publish(['connectionId' => ['conn-1']]);
+        $this->feedReader->expects($this->never())->method('fetchFeed');
+
+        $request = $this->requestWith(['feeds' => [
+            'w1' => ['sourceType' => 'custom', 'connectionId' => 'conn-1', $selector => $value],
+        ]]);
+        $response = $this->controller($request)->getFeedBatchByShare('sometoken12345');
+
+        $this->assertSame('Not published by this share', $response->getData()['feeds']['w1']['error'] ?? null);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unpublishedSelectors')]
+    public function testTheArticleRouteRefusesAnUnpublishedSelector(string $selector, string $value): void {
+        $this->publish(['connectionId' => ['conn-1']]);
+
+        $request = $this->requestWith(['sourceType' => 'custom', 'connectionId' => 'conn-1', 'itemId' => 'rest-abc', $selector => $value]);
+        $response = $this->controller($request)->getArticleByShare('sometoken12345');
+
+        $this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+    }
 }

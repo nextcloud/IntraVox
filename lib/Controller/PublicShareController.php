@@ -835,12 +835,14 @@ class PublicShareController extends Controller {
                 $allowedSelector = $this->publicShareService->allowedWidgetValues($share, 'feed', $selector);
                 $requested = $config[$selector] ?? '';
 
-                // An empty selector cannot simply be skipped. When the share publishes
-                // a value for this selector, the request must name one of those values;
-                // an empty or non-matching value is refused, so it cannot fall through
-                // to the connector's broader default query. A selector the share does
-                // not publish at all stays unconstrained (empty is fine).
-                if (empty($allowedSelector)) {
+                // When the share publishes values for this selector, the request
+                // must name one of them; an empty value is refused too, so it
+                // cannot fall through to the connector's broader default query
+                // (IV-03b). When the share publishes none, only an empty value
+                // passes: that is what every widget not using the selector sends,
+                // and a non-empty one would pick data the share never published
+                // (IV-03).
+                if ($allowedSelector === [] && $requested === '') {
                     continue;
                 }
                 if (!in_array($requested, $allowedSelector, true)) {

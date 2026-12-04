@@ -117,6 +117,45 @@ class ShareWidgetValuesMemoTest extends TestCase {
     }
 
     /**
+     * The allowlist is compared strictly against request values, which are
+     * strings. A numeric id (a Moodle course or forum) came back as an int,
+     * because array_keys() turns a numeric string key into one, so a share
+     * that published course 12 refused a request for "12".
+     */
+    public function testNumericValuesComeBackAsStrings(): void {
+        $share = $this->share([
+            $this->pageFile($this->feedPage(['courseId' => 12, 'moodleForumId' => '7']), 11),
+        ], 100);
+
+        $svc = $this->service();
+
+        $this->assertSame(['12'], $svc->allowedWidgetValues($share, 'feed', 'courseId'));
+        $this->assertSame(['7'], $svc->allowedWidgetValues($share, 'feed', 'moodleForumId'));
+    }
+
+    /**
+     * A widget in a side column or in the header row is on the shared page as
+     * much as one in a row, so what it is configured with is published too.
+     * Reading only the rows refused such a widget's feed on the share.
+     */
+    public function testWidgetsInSideColumnsAndTheHeaderRowArePublished(): void {
+        $page = ['layout' => [
+            'rows' => [['widgets' => [['type' => 'feed', 'connectionId' => 'conn-row']]]],
+            'sideColumns' => [
+                'left' => ['enabled' => true, 'widgets' => [['type' => 'feed', 'connectionId' => 'conn-left']]],
+                'right' => ['enabled' => true, 'widgets' => [['type' => 'feed', 'connectionId' => 'conn-right']]],
+            ],
+            'headerRow' => ['enabled' => true, 'widgets' => [['type' => 'feed', 'connectionId' => 'conn-header']]],
+        ]];
+        $share = $this->share([$this->pageFile($page, 11)], 100);
+
+        $values = $this->service()->allowedWidgetValues($share, 'feed', 'connectionId');
+        sort($values);
+
+        $this->assertSame(['conn-header', 'conn-left', 'conn-right', 'conn-row'], $values);
+    }
+
+    /**
      * Two shares in one request keep their own pages. A memo that ignored the
      * share identity would let the first share's feeds answer for the second —
      * a widening of access, not a speed-up.
