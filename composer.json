@@ -5,14 +5,17 @@
     "license": "AGPL-3.0",
     "require": {
         "php": ">=8.2",
-        "enshrined/svg-sanitize": "^0.22",
+        "enshrined/svg-sanitize": "^1.1.1",
         "lsolesen/pel": "^0.9.12"
     },
     "require-dev": {
         "mockery/mockery": "^1.6",
         "nextcloud/ocp": "v32.0.9",
         "phpstan/phpstan": "^2.2",
-        "phpunit/phpunit": "^10.0"
+        "phpunit/phpunit": "^10.0",
+        "symfony/console": "^6.4",
+        "guzzlehttp/guzzle": "^7.15",
+        "sabre/vobject": "^4.6"
     },
     "autoload": {
         "psr-4": {

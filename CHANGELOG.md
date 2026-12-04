@@ -4,6 +4,19 @@ All notable changes to IntraVox will be documented in this file.
 
 IntraVox is a Nextcloud intranet page builder.
 
+## [3.2.0] - Unreleased
+
+### Security
+
+- **SVG cleaning is updated to svg-sanitize 1.1.1.** IntraVox cleans every SVG
+  with this library: images uploaded to a page, images in an imported ZIP, and
+  SVG images in feeds. Version 0.22.0 had three published advisories
+  (CVE-2026-107379, CVE-2026-107380 and CVE-2026-107381): a stored XSS through
+  DTD entities, a crash on certain DTD declarations, and a `<use>` check that a
+  mixed-case attribute name could skip. 1.1.1 fixes these and the advisories
+  published after them. SVGs are cleaned when they arrive, so files uploaded
+  before this update are not cleaned again.
+
 ## [3.1.2] - 2026-09-25 — Public pages that load, and editors that match Nextcloud
 
 ### Security

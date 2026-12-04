@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace OCA\IntraVox\Tests\Integration;
 
 use OCA\IntraVox\Service\FeedReaderService;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * What a feed widget's item limit actually costs.
@@ -41,13 +42,19 @@ use OCA\IntraVox\Service\FeedReaderService;
  * are deliberately NOT asserted; a shared dev box would make them flaky, and a
  * flaky benchmark gets disabled rather than fixed.
  *
- * It is skipped unless INTRAVOX_BENCH_FEED is set, because it reaches a
- * third-party feed over the network and a test suite should not do that by
- * default.
+ * It reaches a third-party feed over the network, and a test suite should not
+ * do that by default. So it is in the `benchmark` group, which
+ * phpunit-integration.xml excludes: a normal run leaves it out entirely
+ * rather than skipping it. That matters because the integration workflow fails
+ * on any skipped test (a skip there has meant "the suite proved nothing"), and
+ * these three skips kept every integration run red from the moment this file
+ * reached main (2026-09-22). The INTRAVOX_BENCH_FEED check stays as a second
+ * lock.
  *
  * Run:
- *   INTRAVOX_BENCH_FEED=1 scripts/run-integration-tests.sh --filter FeedLimit
+ *   INTRAVOX_BENCH_FEED=1 scripts/run-integration-tests.sh --group benchmark
  */
+#[Group('benchmark')]
 class FeedLimitBenchmarkTest extends IntegrationTestCase {
     /**
      * A feed known to carry far more items than IntraVox keeps (164 at the time

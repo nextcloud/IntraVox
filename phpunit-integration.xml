@@ -20,4 +20,15 @@
             <directory>./tests/Integration</directory>
         </testsuite>
     </testsuites>
+    <!--
+      Benchmarks measure rather than test, and reach the network. Left out of a
+      normal run instead of skipped, because the integration workflow fails on
+      any skip. Selecting the benchmark group on the command line overrides
+      this exclude; the run command is in FeedLimitBenchmarkTest.
+    -->
+    <groups>
+        <exclude>
+            <group>benchmark</group>
+        </exclude>
+    </groups>
 </phpunit>
