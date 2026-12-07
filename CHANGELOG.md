@@ -4,7 +4,7 @@ All notable changes to IntraVox will be documented in this file.
 
 IntraVox is a Nextcloud intranet page builder.
 
-## [3.2.0] - 2026-12-04 — Feed links built from fields, and feeds that ask only for what they may
+## [3.2.0] - 2026-12-07 — Feed links built from fields, and feeds that ask only for what they may
 
 An interim release on top of 3.1.2: security fixes, and the feed connection
 improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
@@ -12,14 +12,11 @@ improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
 
 ### Added
 
-- **Build a feed item's link from several fields.**
-  ([#114](https://github.com/nextcloud/IntraVox/issues/114)) A custom REST
-  connection can now set a URL template, such as `/call/{token}#message_{id}`,
-  for APIs that return the parts of a link rather than the link itself. Each
-  value is percent-encoded into its own slot, and an item whose template cannot
-  be filled stays in the feed without a link. See the feed widget
-  documentation for Talk and FormVox examples, and for what a shared connection
-  account shows to readers.
+- **Build a feed item's link from several fields.** A custom REST connection
+  can now set a URL template, such as `/items/{id}`, for APIs that return the
+  parts of a link rather than the link itself. Each value is percent-encoded
+  into its own slot, and an item whose template cannot be filled stays in the
+  feed without a link. The feed widget documentation has the details.
 - **Open connection items at their source.** A feed widget on a connection
   (Jira, Confluence, a custom REST API, …) can open an item's link directly
   instead of the preview popup: *Go straight to the source instead of a

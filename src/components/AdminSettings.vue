@@ -1175,7 +1175,7 @@
 									</div>
 									<div class="form-group full-width">
 										<label :for="'conn-map-urltemplate-' + index">{{ t('intravox', 'URL template') }}</label>
-										<input :id="'conn-map-urltemplate-' + index" v-model="conn.responseMapping.urlTemplate" type="text" placeholder="/call/{token}#message_{id}" />
+										<input :id="'conn-map-urltemplate-' + index" v-model="conn.responseMapping.urlTemplate" type="text" placeholder="/items/{id}" />
 										<span class="field-hint">{{ t('intravox', 'Builds a link out of several fields. Used instead of URL field when filled.') }}</span>
 									</div>
 									<div class="form-group">

@@ -296,7 +296,7 @@ The admin maps JSON fields from the API response to feed item properties using d
 | Items path | `results` or `issues` or `data.items` | Where the array of items lives in the JSON response. Leave empty if the response itself is an array |
 | Title | `title` or `fields.summary` | Item title (required) |
 | URL | `url` or `_links.webui` | Clickable link. Relative URLs are made absolute using the base URL |
-| URL template | `/call/{token}#message_{id}` | Builds the link out of several fields instead of reading one. Used instead of URL when filled |
+| URL template | `/items/{id}` | Builds the link out of several fields instead of reading one. Used instead of URL when filled |
 | Excerpt | `body` or `fields.description` | Text excerpt (HTML is stripped, max 300 chars) |
 | Date | `created_at` or `history.lastUpdated.when` | Publication/update date. Epoch seconds are understood as well as date strings |
 | Image | `thumbnail` or `avatar_url` | Image URL (optional) |
@@ -304,18 +304,17 @@ The admin maps JSON fields from the API response to feed item properties using d
 
 **URL template:**
 
-Some APIs return the parts of a link rather than the link itself — Nextcloud Talk
-gives a conversation token and a message id, FormVox a file id. Neither is a URL
-on its own, so mapping either one produces a broken link. Write the pattern
-instead and name the fields in `{...}`:
+Some APIs return the parts of a link, such as an id or a key, rather than the
+link itself. Mapping such a field as the URL produces a broken link. Write the
+pattern instead and name the fields in `{...}`:
 
-| System | URL template | Result |
-|--------|-------------|--------|
-| Talk | `/call/{token}#message_{id}` | `https://cloud.example.com/call/abc123#message_42` |
-| FormVox | `/apps/formvox/edit/{fileId}` | `https://cloud.example.com/apps/formvox/edit/1234` |
+| URL template | Fields in the item | Result |
+|-------------|--------------------|--------|
+| `/items/{id}` | `id`: `42` | `https://api.example.com/items/42` |
+| `https://portal.example.com/projects/{project.key}/tickets/{number}` | `project.key`: `HR`, `number`: `7` | `https://portal.example.com/projects/HR/tickets/7` |
 
-A relative template is joined to the connection's base URL. On a Nextcloud
-without pretty URLs, start the template with `/index.php`.
+A relative template is joined to the connection's base URL (here
+`https://api.example.com`); an absolute one is used as it is.
 
 Placeholders take the same dot-notation paths as the other mapping fields. Each
 value is confined to the slot it was given: it is percent-encoded, so it cannot
@@ -323,16 +322,6 @@ add a path segment or a query string, and a value consisting only of dots (`..`)
 is refused rather than allowed to walk back up the path. If a placeholder cannot
 be filled, the item keeps its place in the feed and simply renders without a
 link, rather than carrying a half-built one.
-
-> **A shared account shows the same items to everyone.** With an admin token,
-> the connection signs in as one account, and the result is cached for every
-> reader of the widget. Everyone who can open the page sees what that account
-> sees, not what they could see themselves. For Talk, that means the messages of
-> every conversation the account takes part in. Use it only for conversations
-> and forms that every reader of the page may see, and restrict the page to
-> match. A team's own conversations, boards and folders are shown with each
-> person's own permissions on the team page in Nextcloud Teams; see
-> [IntraVox and Nextcloud Teams](../architecture/considerations/intravox-and-nextcloud-teams.md).
 
 **Example configurations:**
 
@@ -342,14 +331,6 @@ link, rather than carrying a half-built one.
 | Confluence | `/rest/api/content?spaceKey=WIKI&expand=history.lastUpdated` | `results` | `title` | `_links.webui` |
 | OpenProject | `/api/v3/work_packages` | `_embedded.elements` | `subject` | `_links.self.href` (auto-converted to web URL) |
 | ZGW (Open Zaak) | `/zaken/api/v1/zaken` | `results` | `omschrijving` | `url` |
-| FormVox | `/apps/formvox/api/forms` | *(empty: the response is an array)* | `title` | URL template `/apps/formvox/edit/{fileId}` |
-
-For FormVox, map **Date** to `modifiedAt` and **Excerpt** to `description`, and
-add the custom header `OCS-APIRequest: true`: without it FormVox refuses the
-request (HTTP 412). The list holds the forms the connection's account can open.
-The link opens the form in FormVox with the reader's own rights: read-only for
-someone who may view but not edit it, and no access for someone who may not
-open the form at all.
 
 **Authentication & personalization:**
 
@@ -475,7 +456,7 @@ paging, so the arrows stay put instead of jumping when a shorter page comes up.
 |---------|-------------|---------|
 | **Show image** | Display item thumbnail or extracted image | Enabled |
 | **Show date** | Display publication date | Enabled |
-| **Include time** | Show the time of day next to the date, e.g. for Talk messages. Items whose source gives only a date (or no date) still show just the date | Disabled |
+| **Include time** | Show the time of day next to the date, e.g. for messages or events. Items whose source gives only a date (or no date) still show just the date | Disabled |
 | **Show excerpt** | Display text excerpt | Enabled |
 | **Show source** | Display the source/feed name | Disabled |
 | **Open links in new tab** | Links open in a new browser tab | Enabled |
