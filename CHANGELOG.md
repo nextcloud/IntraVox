@@ -61,6 +61,12 @@ improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
   longer misses those widgets or refuses numeric ids.
 - **A REST connection whose URL field is not text** no longer breaks the feed;
   the item is shown without a link.
+- **`occ intravox:reindex` keeps each page's modification time.**
+  ([#145](https://github.com/nextcloud/IntraVox/issues/145)) A reindex
+  recorded its own time as every page's modification date, so a page list
+  sorted by date showed every page as just modified. It now records the time
+  of the page file. To correct the dates an earlier reindex wrote, run
+  `occ intravox:reindex` once after updating.
 
 ### Dependencies
 

@@ -207,11 +207,11 @@ class PageMaintenanceService {
                     $this->pageIndexService->indexPage(
                         $data,
                         $language,
-                        // The page's OWN folder, matching createPage/updatePage —
-                        // locateViaIndex derives its candidates from this path.
+                        // The page's OWN folder, as createPage/updatePage store it (locateViaIndex reads it).
                         $pageFolder->getPath(),
                         $node->getId(),
-                        $pageFolder->getId()
+                        $pageFolder->getId(),
+                        $node->getMTime() // the file's own time: a reindex is not an edit
                     );
                 }
                 $stats['indexed']++;

@@ -61,9 +61,10 @@ class PageMaintenanceServiceTest extends TestCase {
         return $ref->newInstanceArgs($args);
     }
 
-    private function file(string $path, array $json): File {
+    private function file(string $path, array $json, int $mtime = 0): File {
         $f = $this->createMock(File::class);
         $f->method('getName')->willReturn(basename($path));
+        $f->method('getMTime')->willReturn($mtime);
         $f->method('getType')->willReturn(FileInfo::TYPE_FILE);
         $f->method('getPath')->willReturn($path);
         $f->method('getId')->willReturn(abs(crc32($path)));
@@ -128,6 +129,33 @@ class PageMaintenanceServiceTest extends TestCase {
 
         $this->assertNotEmpty($calls);
         $this->assertSame('clearAll', $calls[0], 'the index is cleared before anything is re-indexed');
+    }
+
+    /**
+     * GitHub #145: a reindex is not an edit. Every row keeps the time of its own
+     * page file, so a list sorted by "modified" reads the same before and after
+     * `occ intravox:reindex`, instead of every page turning "modified just now".
+     */
+    public function testRebuildIndexKeepsEachPageFileModificationTime(): void {
+        $about = $this->file('/IntraVox/en/about/about.json', ['uniqueId' => 'page-about', 'title' => 'About'], 1591833600);
+        $en = $this->folder('/IntraVox/en', [
+            'home.json' => $this->file('/IntraVox/en/home.json', ['uniqueId' => 'page-home', 'title' => 'Home'], 1700000000),
+            'about' => $this->folder('/IntraVox/en/about', ['about.json' => $about]),
+        ]);
+        $root = $this->folder('/IntraVox', ['en' => $en]);
+
+        $modifiedAt = [];
+        $index = $this->createMock(PageIndexService::class);
+        $index->method('indexPage')->willReturnCallback(
+            function (array $pageData, string $language, string $path, ?int $fileId = null, ?int $folderId = null, ?int $mtime = null) use (&$modifiedAt): void {
+                $modifiedAt[$pageData['uniqueId']] = $mtime;
+            }
+        );
+
+        $this->service($index)->rebuildIndex($root, dryRun: false);
+
+        ksort($modifiedAt);
+        $this->assertSame(['page-about' => 1591833600, 'page-home' => 1700000000], $modifiedAt, 'each page keeps its own file time');
     }
 
     public function testRebuildIndexDryRunNeitherClearsNorIndexes(): void {

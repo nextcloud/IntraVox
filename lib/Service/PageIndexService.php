@@ -22,9 +22,9 @@ class PageIndexService {
 
     /**
      * Upsert a page into the index.
-     * Called after page create/update.
+     * Called after page create/update (modified: now) and by a reindex (modified: the file's own mtime).
      */
-    public function indexPage(array $pageData, string $language, string $path, ?int $fileId = null, ?int $folderId = null): void {
+    public function indexPage(array $pageData, string $language, string $path, ?int $fileId = null, ?int $folderId = null, ?int $modifiedAt = null): void {
         $uniqueId = $pageData['uniqueId'] ?? '';
         if (empty($uniqueId)) {
             return;
@@ -47,7 +47,7 @@ class PageIndexService {
                 ->set('title', $qb->createNamedParameter($pageData['title'] ?? ''))
                 ->set('path', $qb->createNamedParameter($path))
                 ->set('status', $qb->createNamedParameter($pageData['status'] ?? 'published'))
-                ->set('modified_at', $qb->createNamedParameter(time(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+                ->set('modified_at', $qb->createNamedParameter($modifiedAt ?: time(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
                 ->set('parent_id', $qb->createNamedParameter($pageData['parentId'] ?? null))
                 ->set('file_id', $qb->createNamedParameter($fileId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
                 ->set('folder_id', $qb->createNamedParameter($folderId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
@@ -67,7 +67,7 @@ class PageIndexService {
                         'language' => $qb->createNamedParameter($language),
                         'path' => $qb->createNamedParameter($path),
                         'status' => $qb->createNamedParameter($pageData['status'] ?? 'published'),
-                        'modified_at' => $qb->createNamedParameter(time(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT),
+                        'modified_at' => $qb->createNamedParameter($modifiedAt ?: time(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT),
                         'parent_id' => $qb->createNamedParameter($pageData['parentId'] ?? null),
                         'file_id' => $qb->createNamedParameter($fileId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT),
                         'folder_id' => $qb->createNamedParameter($folderId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT),
