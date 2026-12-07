@@ -112,9 +112,9 @@ class FeedReaderController extends Controller {
     }
 
     /**
-     * Fetch feed preview (limited items for editor).
+     * Fetch feed preview (limited items for the editor and for Test connection).
      *
-     *
+     * Test connection sends refresh=1, as a reader's refresh does in getFeed(): a test answered from the cache tests nothing.
      * @return DataResponse
      */
     #[UserRateLimit(limit: 30, period: 60)]
@@ -128,7 +128,7 @@ class FeedReaderController extends Controller {
             $sourceType = $this->request->getParam('sourceType', 'rss');
             $config = $this->buildConfigFromRequest($sourceType);
             [$sortBy, $sortOrder, $filterKeyword] = $this->parseSortAndFilter();
-            $result = $this->feedReaderService->fetchFeed($sourceType, $config, 3, $this->userId, $sortBy, $sortOrder, $filterKeyword);
+            $result = $this->feedReaderService->fetchFeed($sourceType, $config, 3, $this->userId, $sortBy, $sortOrder, $filterKeyword, $this->request->getParam('refresh', '') === '1');
 
             return new DataResponse($result);
         } catch (\Exception $e) {

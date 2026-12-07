@@ -150,12 +150,12 @@ class FeedReaderAdminGateTest extends TestCase {
         ];
     }
 
-    /** A controller whose request answers every parameter with its default. */
-    private function makeFeedReadController(string $userId, bool $isAdmin, bool $hasAccess, FeedReaderService $service): FeedReaderController {
+    /** A controller whose request answers $params, and every other parameter with its default. */
+    private function makeFeedReadController(string $userId, bool $isAdmin, bool $hasAccess, FeedReaderService $service, array $params = []): FeedReaderController {
         $this->groupManager = $this->createMock(IGroupManager::class);
         $this->groupManager->method('isAdmin')->willReturn($isAdmin);
         $this->request = $this->createMock(IRequest::class);
-        $this->request->method('getParam')->willReturnCallback(fn (string $key, mixed $default = null): mixed => $default);
+        $this->request->method('getParam')->willReturnCallback(fn (string $key, mixed $default = null): mixed => $params[$key] ?? $default);
         $this->userSession = $this->createMock(IUserSession::class);
         $user = $this->createMock(IUser::class);
         $user->method('getUID')->willReturn($userId);
@@ -191,5 +191,33 @@ class FeedReaderAdminGateTest extends TestCase {
 
         $this->assertNotSame(['error' => 'Access denied'], $res instanceof \OCP\AppFramework\Http\DataResponse ? $res->getData() : null);
         $this->assertNotSame(Http::STATUS_UNAUTHORIZED, $res->getStatus());
+    }
+
+    // Test connection in the admin settings calls the preview with refresh=1.
+    // A test the feed cache can answer tests nothing: after a mapping change it
+    // showed the old result for up to CACHE_TTL ("Connection OK — 0 items" for a
+    // mapping that was already right). The editor's preview sends no refresh and
+    // keeps using the cache.
+
+    /** @return array<string, array{0: array<string, string>, 1: bool}> */
+    public static function previewRefresh(): array {
+        return [
+            'Test connection, refresh=1' => [['refresh' => '1'], true],
+            'editor preview, no refresh' => [[], false],
+            'anything but 1' => [['refresh' => 'true'], false],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('previewRefresh')]
+    public function testThePreviewSkipsTheFeedCacheOnlyWhenAskedTo(array $params, bool $force): void {
+        $service = $this->createMock(FeedReaderService::class);
+        $service->expects($this->once())->method('fetchFeed')
+            ->with('custom', $this->anything(), 3, 'admin', $this->anything(), $this->anything(), $this->anything(), $force)
+            ->willReturn(['items' => []]);
+
+        $params += ['sourceType' => 'custom', 'connectionId' => 'c1'];
+        $res = $this->makeFeedReadController('admin', isAdmin: true, hasAccess: false, service: $service, params: $params)->getPreview();
+
+        $this->assertSame(Http::STATUS_OK, $res->getStatus());
     }
 }

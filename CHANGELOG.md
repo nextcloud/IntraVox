@@ -61,6 +61,11 @@ improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
   longer misses those widgets or refuses numeric ids.
 - **A REST connection whose URL field is not text** no longer breaks the feed;
   the item is shown without a link.
+- **Test connection checks the connection as it is saved, live.** It used to
+  answer from the feed cache, so after a change it could report the result of
+  the old settings for up to 15 minutes. Feed widgets also use a saved change
+  right away now instead of after the cache expired. While there are unsaved
+  changes, the button asks you to save first.
 - **`occ intravox:reindex` keeps each page's modification time.**
   ([#145](https://github.com/nextcloud/IntraVox/issues/145)) A reindex
   recorded its own time as every page's modification date, so a page list

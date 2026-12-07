@@ -408,7 +408,6 @@ class FeedReaderService {
         return $items;
     }
 
-
     /**
      * Route a connection-based feed request to the appropriate fetch strategy.
      * LMS types (moodle, canvas, brightspace) use dedicated logic.
@@ -691,7 +690,6 @@ class FeedReaderService {
         }
         return $courseId;
     }
-
 
 
 
@@ -2473,8 +2471,10 @@ class FeedReaderService {
     /**
      * The share token belongs in the key because the cached body carries the
      * image URLs, and those are route-specific. See FeedResponseReader::cacheKey().
+     * The saved connection belongs in it too, so a save reaches readers and Test connection now, not after CACHE_TTL.
      */
     private function buildCacheKey(string $sourceType, array $config, ?string $userId = null): string {
-        return $this->responses->cacheKey($sourceType, $config, $userId, $this->imageProxy->getShareToken());
+        $connection = $this->getConnection((string) ($config['connectionId'] ?? ''), true); // null for RSS
+        return $this->responses->cacheKey($sourceType, $config + ($connection !== null ? ['connection' => md5((string) json_encode($connection))] : []), $userId, $this->imageProxy->getShareToken());
     }
 }

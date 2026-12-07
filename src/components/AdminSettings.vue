@@ -1276,21 +1276,21 @@
 					</div>
 					<!-- Test connection -->
 					<div class="connection-test">
-						<NcButton type="tertiary" :disabled="!conn.id || testingConnection === index" @click="testFeedConnection(index)">
+						<NcButton type="tertiary" :disabled="!conn.id || feedConnectionsDirty || testingConnection === index" @click="testFeedConnection(index)">
 							<template #icon>
 								<span v-if="testingConnection === index" class="icon-loading-small" role="status" :aria-label="t('intravox', 'Loading')"></span>
 							</template>
 							{{ testingConnection === index ? t('intravox', 'Testing …') : t('intravox', 'Test connection') }}
 						</NcButton>
-						<span v-if="!conn.id" class="field-hint">{{ t('intravox', 'Save connections first to test') }}</span>
+						<span v-if="!conn.id || feedConnectionsDirty" class="field-hint">{{ t('intravox', 'Save connections first to test') }}</span>
 					</div>
-					<NcNoteCard v-if="testResults[conn.id] && testResults[conn.id].success" type="success" class="connection-test-result">
+					<NcNoteCard v-if="!feedConnectionsDirty && testResults[conn.id] && testResults[conn.id].success" type="success" class="connection-test-result">
 						{{ t('intravox', 'Connection OK') }} — {{ n('intravox', '%n item', '%n items', testResults[conn.id].count) }}
 					</NcNoteCard>
-					<NcNoteCard v-if="testResults[conn.id] && testResults[conn.id].warning" type="warning" class="connection-test-result">
+					<NcNoteCard v-if="!feedConnectionsDirty && testResults[conn.id] && testResults[conn.id].warning" type="warning" class="connection-test-result">
 						{{ testResults[conn.id].warning }}
 					</NcNoteCard>
-					<NcNoteCard v-if="testResults[conn.id] && !testResults[conn.id].success" type="error" class="connection-test-result">
+					<NcNoteCard v-if="!feedConnectionsDirty && testResults[conn.id] && !testResults[conn.id].success" type="error" class="connection-test-result">
 						{{ testResults[conn.id].error }}
 					</NcNoteCard>
 					</div>
@@ -1430,6 +1430,8 @@ import Translate from 'vue-material-design-icons/Translate.vue'
 import ConfluenceImport from '../admin/components/ConfluenceImport.vue'
 import SupportSettings from './SupportSettings.vue'
 import { subscriptionNudge as buildSubscriptionNudge } from '../composables/useSubscriptionNudge.js'
+
+const savedShape = connections => JSON.stringify(connections, (key, value) => (key.startsWith('_') ? undefined : value))
 
 export default {
 	name: 'AdminSettings',
@@ -1587,6 +1589,7 @@ export default {
 			loadingShares: false,
 			// External feed connections
 			feedConnections: [],
+			feedConnectionsSaved: '', // savedShape() at the last load; it leaves out UI state such as _expanded, as opening a panel is no edit
 			feedConnectionsSaving: false,
 			testingConnection: null,
 			testResults: {},
@@ -1625,6 +1628,7 @@ export default {
 		}
 	},
 	computed: {
+		feedConnectionsDirty() { return savedShape(this.feedConnections) !== this.feedConnectionsSaved },
 		callbackUrl() {
 			return window.location.origin + generateUrl('/apps/intravox/api/lms/callback')
 		},
@@ -1923,6 +1927,7 @@ export default {
 			} catch (e) {
 				this.feedConnections = []
 			}
+			this.feedConnectionsSaved = savedShape(this.feedConnections)
 		},
 		addFeedConnection() {
 			this.feedConnections.push({
@@ -1961,14 +1966,11 @@ export default {
 		},
 		async testFeedConnection(index) {
 			const conn = this.feedConnections[index]
-			if (!conn.id) return
+			if (!conn.id || this.feedConnectionsDirty) return // a test of what is saved, not of what is on screen
 			this.testingConnection = index
 			this.testResults = { ...this.testResults, [conn.id]: undefined }
 			try {
-				const params = new URLSearchParams({
-					sourceType: 'connection',
-					connectionId: conn.id,
-				})
+				const params = new URLSearchParams({ sourceType: 'connection', connectionId: conn.id, refresh: '1' }) // live, never the feed cache
 				const response = await axios.get(generateUrl(`/apps/intravox/api/feed/preview?${params}`))
 				if (response.data.error) {
 					this.testResults = { ...this.testResults, [conn.id]: { success: false, error: response.data.error } }
@@ -1977,9 +1979,7 @@ export default {
 					// Warn if auth is configured but no token is set — data may be public-only
 					const needsToken = conn.authMethod && conn.authMethod !== 'none' && conn.authMethod !== 'client_credentials'
 					const noToken = !conn.hasToken && !conn.token
-					const warning = (needsToken && noToken)
-						? this.t('intravox', 'No API token configured — showing public data only.')
-						: null
+					const warning = (needsToken && noToken) ? this.t('intravox', 'No API token configured — showing public data only.') : null
 					this.testResults = { ...this.testResults, [conn.id]: { success: true, count: items.length, warning } }
 				}
 			} catch (e) {
@@ -2220,6 +2220,7 @@ export default {
 					connections: this.feedConnections,
 				})
 				showSuccess(t('intravox', 'Feed connections saved'))
+				this.testResults = {} // they described the settings before this save
 				await this.loadFeedConnections()
 			} catch (e) {
 				showError(t('intravox', 'Failed to save feed connections'))
@@ -4160,7 +4161,6 @@ export default {
 	color: var(--color-warning-text, #945a00);
 	background: var(--color-warning-element-light, color-mix(in srgb, var(--color-warning) 15%, transparent));
 }
-
 
 .connection-name {
 	font-weight: 600;
