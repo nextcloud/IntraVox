@@ -1092,7 +1092,8 @@
 						:aria-label="t('intravox', 'Toggle connection details')">
 						<span class="connection-name">{{ conn.name || t('intravox', 'New connection') }}</span>
 						<span class="connection-type">{{ getPresetLabel(conn.type) }}</span>
-						<span :class="['connection-badge', getConfigStatus(conn).class]">{{ getConfigStatus(conn).icon }} {{ getConfigStatus(conn).label }}</span>
+						<span :class="['connection-badge', getConfigStatus(conn, index).class]" :title="getConfigStatus(conn, index).title">{{ getConfigStatus(conn, index).icon }} {{ getConfigStatus(conn, index).label }}</span>
+						<NcButton type="tertiary" size="small" class="connection-header-test" :disabled="!conn.id || feedConnectionsDirty || testingConnection !== null" :title="!conn.id || feedConnectionsDirty ? t('intravox', 'Save connections first to test') : undefined" @click="testFeedConnection(index)" @keydown.enter.stop @keydown.space.stop>{{ t('intravox', 'Test connection') }}</NcButton>
 						<NcCheckboxRadioSwitch
 							:model-value="conn.active !== false"
 							type="switch"
@@ -1274,19 +1275,7 @@
 							</div>
 						</div>
 					</div>
-					<!-- Test connection -->
-					<div class="connection-test">
-						<NcButton type="tertiary" :disabled="!conn.id || feedConnectionsDirty || testingConnection === index" @click="testFeedConnection(index)">
-							<template #icon>
-								<span v-if="testingConnection === index" class="icon-loading-small" role="status" :aria-label="t('intravox', 'Loading')"></span>
-							</template>
-							{{ testingConnection === index ? t('intravox', 'Testing …') : t('intravox', 'Test connection') }}
-						</NcButton>
-						<span v-if="!conn.id || feedConnectionsDirty" class="field-hint">{{ t('intravox', 'Save connections first to test') }}</span>
-					</div>
-					<NcNoteCard v-if="!feedConnectionsDirty && testResults[conn.id] && testResults[conn.id].success" type="success" class="connection-test-result">
-						{{ t('intravox', 'Connection OK') }} — {{ n('intravox', '%n item', '%n items', testResults[conn.id].count) }}
-					</NcNoteCard>
+					<p v-if="!conn.id || feedConnectionsDirty" class="field-hint connection-test">{{ t('intravox', 'Save connections first to test') }}</p> <!-- Test connection and its result (✓ n items) sit in the header, in reach with the panel closed -->
 					<NcNoteCard v-if="!feedConnectionsDirty && testResults[conn.id] && testResults[conn.id].warning" type="warning" class="connection-test-result">
 						{{ testResults[conn.id].warning }}
 					</NcNoteCard>
@@ -1956,10 +1945,11 @@ export default {
 			})
 		},
 		async testAllConnections() {
-			// Sequentially test saved connections in the background (no UI blocking)
-			for (let i = 0; i < this.feedConnections.length; i++) {
+			// Sequentially test saved connections in the background (no UI blocking); a newer run, after a save, ends this one
+			const run = this._testAllRun = (this._testAllRun || 0) + 1
+			for (let i = 0; i < this.feedConnections.length && run === this._testAllRun; i++) {
 				const conn = this.feedConnections[i]
-				if (!conn.id) continue // skip unsaved
+				if (!conn.id || conn.active === false) continue // skip unsaved, and switched off (that test can only say "inactive")
 				if (this.testResults[conn.id] !== undefined) continue // skip already tested
 				await this.testFeedConnection(i)
 			}
@@ -1967,26 +1957,29 @@ export default {
 		async testFeedConnection(index) {
 			const conn = this.feedConnections[index]
 			if (!conn.id || this.feedConnectionsDirty) return // a test of what is saved, not of what is on screen
+			const saved = this.feedConnectionsSaved // a save while the test runs makes its result stale: it is then dropped
 			this.testingConnection = index
 			this.testResults = { ...this.testResults, [conn.id]: undefined }
+			let result
 			try {
 				const params = new URLSearchParams({ sourceType: 'connection', connectionId: conn.id, refresh: '1' }) // live, never the feed cache
 				const response = await axios.get(generateUrl(`/apps/intravox/api/feed/preview?${params}`))
 				if (response.data.error) {
-					this.testResults = { ...this.testResults, [conn.id]: { success: false, error: response.data.error } }
+					result = { success: false, error: response.data.error }
 				} else {
 					const items = response.data.items || []
 					// Warn if auth is configured but no token is set — data may be public-only
 					const needsToken = conn.authMethod && conn.authMethod !== 'none' && conn.authMethod !== 'client_credentials'
 					const noToken = !conn.hasToken && !conn.token
 					const warning = (needsToken && noToken) ? this.t('intravox', 'No API token configured — showing public data only.') : null
-					this.testResults = { ...this.testResults, [conn.id]: { success: true, count: items.length, warning } }
+					result = { success: true, count: items.length, warning }
 				}
 			} catch (e) {
-				this.testResults = { ...this.testResults, [conn.id]: { success: false, error: e.response?.data?.error || e.message } }
+				result = { success: false, error: e.response?.data?.error || e.message }
 			} finally {
 				this.testingConnection = null
 			}
+			if (saved === this.feedConnectionsSaved) this.testResults = { ...this.testResults, [conn.id]: result }
 		},
 		removeFeedConnection(index) {
 			this.removeConnectionIndex = index
@@ -2098,14 +2091,12 @@ export default {
 			this.importPreview = null
 			showSuccess(this.n('intravox', 'Imported %n connection. Enter API tokens and save.', 'Imported %n connections. Enter API tokens and save.', added))
 		},
-		isConnectionConfigured(conn) {
-			return this.getConfigStatus(conn).configured
-		},
-		getConfigStatus(conn) {
-			// Test succeeded
-			if (conn.id && this.testResults[conn.id]?.success) {
-				return { configured: true, class: 'configured', icon: '✓', label: this.t('intravox', 'Configured') }
-			}
+		getConfigStatus(conn, index) {
+			// The last test of the saved connection says more than filled-in fields: a ✓ only for items, a ⚠ for none or a warning, a ✗ with the error
+			const result = !this.feedConnectionsDirty && conn.id ? this.testResults[conn.id] : undefined
+			if (this.testingConnection === index) return { class: '', icon: '', label: this.t('intravox', 'Testing …') }
+			if (result && !result.success) return { configured: false, class: 'failed', icon: '✗', label: result.error, title: result.error }
+			if (result) return { configured: true, class: result.count && !result.warning ? 'configured' : 'not-configured', icon: result.count && !result.warning ? '✓' : '⚠', label: this.n('intravox', '%n item', '%n items', result.count), title: result.warning || this.t('intravox', 'Connection OK') }
 			// No auth needed
 			if (conn.authMethod === 'none') {
 				return { configured: true, class: 'configured', icon: '✓', label: this.t('intravox', 'Configured') }
@@ -2204,7 +2195,7 @@ export default {
 		},
 		handleHeaderClick(conn, event) {
 			// Don't toggle expand when clicking interactive elements (toggle switch, remove button)
-			if (event.target.closest('.checkbox-radio-switch, .checkbox-radio-switch__input, .checkbox-radio-switch__icon, .checkbox-radio-switch__content, .connection-remove')) {
+			if (event.target.closest('.checkbox-radio-switch, .checkbox-radio-switch__input, .checkbox-radio-switch__icon, .checkbox-radio-switch__content, .connection-remove, .connection-header-test')) {
 				return
 			}
 			conn._expanded = !conn._expanded
@@ -2222,6 +2213,7 @@ export default {
 				showSuccess(t('intravox', 'Feed connections saved'))
 				this.testResults = {} // they described the settings before this save
 				await this.loadFeedConnections()
+				this.testAllConnections() // in the background: the headers show what the saved settings give
 			} catch (e) {
 				showError(t('intravox', 'Failed to save feed connections'))
 			} finally {
@@ -4187,6 +4179,14 @@ export default {
 	border-radius: var(--border-radius-pill, 12px);
 	color: var(--color-text-maxcontrast);
 	white-space: nowrap;
+	max-width: 260px; /* an error is long; the title holds all of it */
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.connection-badge.failed {
+	color: var(--color-error-text, var(--color-error));
+	background: color-mix(in srgb, var(--color-error) 12%, transparent);
 }
 
 .connection-chevron {

@@ -66,6 +66,11 @@ improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
   the old settings for up to 15 minutes. Feed widgets also use a saved change
   right away now instead of after the cache expired. While there are unsaved
   changes, the button asks you to save first.
+- **A connection's badge shows whether it works.** It said *Configured* as soon
+  as the credentials were filled in, also next to a test that found no items.
+  It now shows the last test: ✓ with the number of items, ⚠ when there are
+  none, ✗ with the error. *Test connection* sits next to it, so it works with
+  the connection closed, and a save tests the saved connections again.
 - **`occ intravox:reindex` keeps each page's modification time.**
   ([#145](https://github.com/nextcloud/IntraVox/issues/145)) A reindex
   recorded its own time as every page's modification date, so a page list
