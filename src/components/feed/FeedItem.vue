@@ -211,12 +211,12 @@ export default {
      * the element so the browser can honour them.
      *
      * Items can follow their link instead, when the widget says so
-     * (followLink); the default follows the source type. A connection item
-     * (Talk, Jira, a custom REST API, …) carries no body, so its popup only
-     * repeats the excerpt; an RSS item's popup shows the article. A widget
-     * setting, not a fixed rule: some readers skim a Jira description in place,
-     * some editors want RSS to open at the publisher — and widgets saved
-     * before the setting existed opened the popup, and must keep doing so.
+     * (followLink); the popup is the default for every source. For RSS it
+     * shows the article; a connection item (Talk, Jira, a custom REST API, …)
+     * carries no body, so its popup only repeats the excerpt, and an editor
+     * may rather tick the option. A widget setting, not a fixed rule: some
+     * readers skim a Jira description in place — and widgets saved before the
+     * setting existed opened the popup, and must keep doing so.
      */
     onClick(event) {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {

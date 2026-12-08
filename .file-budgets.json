@@ -182,7 +182,7 @@
     "src/components/CollapsibleHint.vue": 100,
     "src/components/FeedSettings.vue": 309,
     "src/components/FeedWidget.vue": 719,
-    "src/components/FeedWidgetEditor.vue": 1412,
+    "src/components/FeedWidgetEditor.vue": 1411,
     "src/components/FileStoryWidget.vue": 1187,
     "src/components/FileStoryWidgetEditor.vue": 887,
     "src/components/Footer.vue": 288,

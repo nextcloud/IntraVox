@@ -1200,8 +1200,8 @@ export default {
           widget.showSource = false;
           widget.excerptLength = 150;
           widget.openInNewTab = true;
-          // A new widget starts as RSS, whose default is the article popup; picking a
-          // connection in the editor sets 'source' (FeedWidgetEditor onSourceTypeChange).
+          // Every new widget opens the popup, whatever its source, until the editor ticks
+          // 'Go straight to the source'; changing the source type leaves that choice alone.
           widget.itemClick = 'preview';
           break;
       }

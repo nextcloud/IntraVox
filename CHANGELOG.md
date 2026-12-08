@@ -19,10 +19,9 @@ improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
   feed without a link. The feed widget documentation has the details.
 - **Open feed items at their source.** A feed widget can open an item's link
   directly instead of the preview popup: *Go straight to the source instead of
-  a preview*. New widgets on a connection (Jira, Confluence, a custom REST API,
-  …) do this by default, also when an existing widget is switched to one; RSS
-  widgets keep the article popup unless the option is ticked. Existing widgets
-  keep the popup.
+  a preview*, for RSS and connections (Jira, Confluence, a custom REST API, …)
+  alike. It is off until an editor ticks it, for new and existing widgets, and
+  changing a widget's source type leaves it as it is.
 - **Show the time of day next to the date.** *Include time* adds the time, in
   the reader's own time zone, for items whose source gave one. Items with only
   a date keep showing the date alone.
