@@ -17,11 +17,12 @@ improvements contributed by Niels William Porsborg and Freja Fischer Nielsen
   parts of a link rather than the link itself. Each value is percent-encoded
   into its own slot, and an item whose template cannot be filled stays in the
   feed without a link. The feed widget documentation has the details.
-- **Open connection items at their source.** A feed widget on a connection
-  (Jira, Confluence, a custom REST API, …) can open an item's link directly
-  instead of the preview popup: *Go straight to the source instead of a
-  preview*. New widgets do this by default; existing widgets keep the popup.
-  RSS items always open the popup.
+- **Open feed items at their source.** A feed widget can open an item's link
+  directly instead of the preview popup: *Go straight to the source instead of
+  a preview*. New widgets on a connection (Jira, Confluence, a custom REST API,
+  …) do this by default, also when an existing widget is switched to one; RSS
+  widgets keep the article popup unless the option is ticked. Existing widgets
+  keep the popup.
 - **Show the time of day next to the date.** *Include time* adds the time, in
   the reader's own time zone, for items whose source gave one. Items with only
   a date keep showing the date alone.

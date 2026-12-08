@@ -411,9 +411,8 @@
           <NcCheckboxRadioSwitch :model-value="localWidget.openInNewTab" @update:model-value="v => { localWidget.openInNewTab = v; emitUpdate(); }">
             {{ t('intravox', 'Open links in new tab') }}
           </NcCheckboxRadioSwitch>
-          <!-- RSS always opens the popup: it carries the article to show. -->
+          <!-- Every source type; its default follows the type (onSourceTypeChange) -->
           <NcCheckboxRadioSwitch
-            v-if="localWidget.sourceType !== 'rss'"
             :model-value="localWidget.itemClick === 'source'"
             @update:model-value="v => { localWidget.itemClick = v ? 'source' : 'preview'; emitUpdate(); }">
             {{ t('intravox', 'Go straight to the source instead of a preview') }}
@@ -735,8 +734,8 @@ export default {
         openInNewTab: true,
         // itemClick is deliberately absent. These defaults are merged under
         // every widget the editor opens, so a value here would flip an
-        // existing widget to it on its next save. New widgets get 'source'
-        // from PageEditor; a widget without the key reads as 'preview'.
+        // existing widget to it on its next save. New widgets get 'preview' from
+        // PageEditor, onSourceTypeChange the default of the type picked; no key reads as 'preview'.
         sortBy: 'date',
         sortOrder: 'desc',
         filterKeyword: '',
@@ -747,6 +746,7 @@ export default {
       this.localWidget.connectionId = '';
       this.localWidget.courseId = '';
       this.localWidget.contentType = '';
+      this.localWidget.itemClick = this.localWidget.sourceType === 'rss' ? 'preview' : 'source'; // a new source, its type's default click: RSS the article popup, a connection its link
       this.previewItems = [];
       this.previewError = null;
       this.emitUpdate();

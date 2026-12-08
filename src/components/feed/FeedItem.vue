@@ -210,19 +210,19 @@ export default {
      * expectation people carry to every link on the web, and the href stays on
      * the element so the browser can honour them.
      *
-     * Connection items (Talk, Jira, a custom REST API, …) can follow their
-     * link instead, when the widget says so (followLink). Only RSS carries a
-     * body to open, so for them the popup can only repeat the excerpt and put
-     * the real destination one click further away. It is a widget setting
-     * rather than a fixed rule because some readers do want to skim a Jira
-     * description without leaving the page — and because widgets saved before
-     * the setting existed opened the popup, and must keep doing so.
+     * Items can follow their link instead, when the widget says so
+     * (followLink); the default follows the source type. A connection item
+     * (Talk, Jira, a custom REST API, …) carries no body, so its popup only
+     * repeats the excerpt; an RSS item's popup shows the article. A widget
+     * setting, not a fixed rule: some readers skim a Jira description in place,
+     * some editors want RSS to open at the publisher — and widgets saved
+     * before the setting existed opened the popup, and must keep doing so.
      */
     onClick(event) {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
         return;
       }
-      if (this.followLink && this.item.url && this.item.connectionType && this.item.connectionType !== 'rss') {
+      if (this.followLink && this.item.url) {
         return;
       }
       event.preventDefault();

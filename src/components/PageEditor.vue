@@ -1200,9 +1200,9 @@ export default {
           widget.showSource = false;
           widget.excerptLength = 150;
           widget.openInNewTab = true;
-          // New widgets only. A widget saved before this setting existed has
-          // no key and reads as 'preview', which is what it always did.
-          widget.itemClick = 'source';
+          // A new widget starts as RSS, whose default is the article popup; picking a
+          // connection in the editor sets 'source' (FeedWidgetEditor onSourceTypeChange).
+          widget.itemClick = 'preview';
           break;
       }
 
