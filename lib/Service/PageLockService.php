@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\IntraVox\Service;
 
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use Psr\Log\LoggerInterface;
@@ -19,7 +20,8 @@ class PageLockService {
 
 	public function __construct(
 		private IDBConnection $db,
-		private LoggerInterface $logger
+		private LoggerInterface $logger,
+		private AuditLogger $auditLogger,
 	) {}
 
 	/**
@@ -148,6 +150,11 @@ class PageLockService {
 				'adminUserId' => $adminUserId,
 				'lockedBy' => $lock['userId'] ?? 'unknown',
 			]);
+			$this->auditLogger->log(
+				'intravox.page_lock.force_released',
+				'Lock on page %s held by %s was force-released',
+				['pageId' => $pageUniqueId, 'lockOwner' => $lock['userId'] ?? ''],
+			);
 		}
 		return $deleted > 0;
 	}

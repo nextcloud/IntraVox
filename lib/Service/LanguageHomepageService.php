@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\IntraVox\Service;
 
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCP\Files\NotFoundException;
 use Psr\Log\LoggerInterface;
 
@@ -31,7 +32,8 @@ class LanguageHomepageService {
 
     public function __construct(
         SetupService $setupService,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        private AuditLogger $auditLogger,
     ) {
         $this->setupService = $setupService;
         $this->logger = $logger;
@@ -115,6 +117,11 @@ class LanguageHomepageService {
             }
 
             $contentRoot->get($lang)->delete();
+            $this->auditLogger->log(
+                'intravox.language_content.deleted',
+                'Content of language %s was deleted',
+                ['language' => $lang],
+            );
 
             // Rescan synchronously so the deletion propagates to every user's
             // mounted view; without this the removed folder lingers as a stale

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\IntraVox\Controller;
 
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCA\IntraVox\Service\FeedService;
 use OCA\IntraVox\Service\FeedTokenService;
 use OCP\AppFramework\Controller;
@@ -31,7 +32,8 @@ class FeedController extends Controller {
         private IUserSession $userSession,
         private IConfig $config,
         private \OCA\IntraVox\Service\PermissionService $permissionService,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private AuditLogger $auditLogger,
     ) {
         parent::__construct($appName, $request);
     }
@@ -248,6 +250,11 @@ class FeedController extends Controller {
         } else {
             $token = $this->feedTokenService->generateToken($userId, $config);
         }
+        $this->auditLogger->log(
+            'intravox.feed_token.created',
+            'Feed token with scope %s was created',
+            ['scope' => $config['scope']],
+        );
 
         return new DataResponse([
             'hasToken' => true,
@@ -266,7 +273,14 @@ class FeedController extends Controller {
             return $denied;
         }
 
-        $this->feedTokenService->revokeToken($userId);
+        $existing = $this->feedTokenService->getTokenForUser($userId);
+        if ($this->feedTokenService->revokeToken($userId)) {
+            $this->auditLogger->log(
+                'intravox.feed_token.deleted',
+                'Feed token with scope %s was deleted',
+                ['scope' => (string)($existing['config']['scope'] ?? '')],
+            );
+        }
 
         return new DataResponse(['hasToken' => false]);
     }

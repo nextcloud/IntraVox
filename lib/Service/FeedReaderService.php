@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\IntraVox\Service;
 
 use OCA\IntraVox\AppInfo\Application;
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCA\IntraVox\Service\Feed\FeedArticleStore;
 use OCA\IntraVox\Service\Feed\FeedImageProxy;
 use OCA\IntraVox\Service\Feed\FeedResponseReader;
@@ -173,6 +174,7 @@ class FeedReaderService {
         private FeedResponseReader $responses,
         private FeedImageProxy $imageProxy,
         private FeedArticleStore $articleStore,
+        private AuditLogger $auditLogger,
         private ?OidcTokenBridge $oidcTokenBridge = null,
     ) {
         if ($this->cacheFactory->isAvailable()) {
@@ -2226,6 +2228,11 @@ class FeedReaderService {
         }
 
         $this->config->setAppValue(Application::APP_ID, 'feed_connections', json_encode($toSave));
+        $this->auditLogger->log(
+            'intravox.feed_connections.updated',
+            'Feed connections were updated: %s',
+            ['connectionIds' => implode(',', array_column($toSave, 'id'))],
+        );
     }
 
     /**

@@ -8,6 +8,7 @@ use OCA\IntraVox\Service\BulkOperationService;
 use OCA\IntraVox\Service\BulkOperationResult;
 use OCA\IntraVox\Tests\Mocks\MockGroupManager;
 use OCA\IntraVox\Tests\Mocks\MockUserSession;
+use OCA\IntraVox\Tests\Unit\AuditLog\RecordsAuditEvents;
 use OCP\AppFramework\Http;
 use OCP\IRequest;
 use PHPUnit\Framework\TestCase;
@@ -25,6 +26,8 @@ use Psr\Log\LoggerInterface;
  * - Permission checks
  */
 class BulkControllerTest extends TestCase {
+    use RecordsAuditEvents;
+
     private BulkController $controller;
     private BulkOperationService $bulkService;
     private LoggerInterface $logger;
@@ -47,7 +50,8 @@ class BulkControllerTest extends TestCase {
             $this->bulkService,
             $this->userSession,
             $this->groupManager,
-            $this->logger
+            $this->logger,
+            $this->recordingAuditLogger(),
         );
     }
 
@@ -133,6 +137,11 @@ class BulkControllerTest extends TestCase {
         $this->assertTrue($data['success']);
         $this->assertEquals(2, $data['deleted']);
         $this->assertEquals(0, $data['failed']);
+        $this->assertAudited('intravox.pages.deleted', [
+            'pageIds' => 'page-1,page-2',
+            'deleted' => 2,
+            'failed' => 0,
+        ]);
     }
 
     public function testDeletePagesPartialSuccess(): void {
@@ -156,6 +165,11 @@ class BulkControllerTest extends TestCase {
         $this->assertFalse($data['success']);
         $this->assertEquals(1, $data['deleted']);
         $this->assertEquals(1, $data['failed']);
+        $this->assertAudited('intravox.pages.deleted', [
+            'pageIds' => 'page-1,page-2',
+            'deleted' => 1,
+            'failed' => 1,
+        ]);
     }
 
     public function testDeletePagesReturnsBadRequestForEmptyPageIds(): void {
@@ -188,6 +202,7 @@ class BulkControllerTest extends TestCase {
 
         $this->assertEquals(Http::STATUS_OK, $response->getStatus());
         $this->assertArrayHasKey('canProceed', $response->getData());
+        $this->assertNotAudited();
     }
 
     // ==========================================
@@ -334,6 +349,7 @@ class BulkControllerTest extends TestCase {
 
         $this->assertEquals(Http::STATUS_INTERNAL_SERVER_ERROR, $response->getStatus());
         $this->assertStringContainsString('failed', $response->getData()['error']);
+        $this->assertNotAudited();
     }
 
     public function testMovePagesReturnsErrorOnException(): void {

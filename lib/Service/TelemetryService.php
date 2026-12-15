@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace OCA\IntraVox\Service;
 
 use OCA\IntraVox\AppInfo\Application;
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 use OCP\Support\Subscription\IRegistry;
@@ -29,6 +30,7 @@ class TelemetryService {
         LoggerInterface $logger,
         LicenseService $licenseService,
         UserCountService $userCounts,
+        private AuditLogger $auditLogger,
         ?IRegistry $subscriptionRegistry = null
     ) {
         $this->httpClient = $httpClient;
@@ -51,8 +53,16 @@ class TelemetryService {
      * Enable or disable telemetry
      */
     public function setEnabled(bool $enabled): void {
+        $wasEnabled = $this->isEnabled();
         $this->config->setAppValue(Application::APP_ID, 'telemetry_enabled', $enabled ? 'true' : 'false');
         $this->logger->info('TelemetryService: Telemetry ' . ($enabled ? 'enabled' : 'disabled'));
+        if ($wasEnabled !== $enabled) {
+            $this->auditLogger->log(
+                'intravox.telemetry.updated',
+                $enabled ? 'Telemetry was turned on' : 'Telemetry was turned off',
+                ['enabled' => $enabled],
+            );
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ use OCA\IntraVox\Controller\FeedController;
 use OCA\IntraVox\Service\FeedService;
 use OCA\IntraVox\Service\FeedTokenService;
 use OCA\IntraVox\Service\PermissionService;
+use OCA\IntraVox\Tests\Unit\AuditLog\RecordsAuditEvents;
 use OCP\AppFramework\Http;
 use OCP\IConfig;
 use OCP\IRequest;
@@ -22,6 +23,8 @@ use Psr\Log\LoggerInterface;
  * able to mint or manage a feed token.
  */
 class FeedTokenAccessGateTest extends TestCase {
+    use RecordsAuditEvents;
+
     private FeedTokenService $tokenService;
 
     private function makeController(?string $userId, bool $hasAccess): FeedController {
@@ -53,6 +56,7 @@ class FeedTokenAccessGateTest extends TestCase {
             $config,
             $permissions,
             $this->createMock(LoggerInterface::class),
+            $this->recordingAuditLogger(),
         );
     }
 
@@ -76,6 +80,38 @@ class FeedTokenAccessGateTest extends TestCase {
         $this->tokenService->expects($this->never())->method('generateToken');
         $response = $controller->regenerateToken();
         $this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+        $this->assertNotAudited();
+    }
+
+    public function testGeneratingATokenAuditsItsScope(): void {
+        $controller = $this->makeController('member', true);
+        $this->tokenService->method('getTokenForUser')->willReturn(null);
+        $this->tokenService->method('generateToken')->willReturn('secret-token');
+
+        $response = $controller->regenerateToken();
+
+        $this->assertSame(Http::STATUS_OK, $response->getStatus());
+        $this->assertAudited('intravox.feed_token.created', ['scope' => 'language']);
+    }
+
+    public function testRevokingATokenAuditsItsScope(): void {
+        $controller = $this->makeController('member', true);
+        $this->tokenService->method('getTokenForUser')->willReturn(['token' => 'secret-token', 'config' => ['scope' => 'all']]);
+        $this->tokenService->method('revokeToken')->with('member')->willReturn(true);
+
+        $controller->revokeToken();
+
+        $this->assertAudited('intravox.feed_token.deleted', ['scope' => 'all']);
+    }
+
+    public function testRevokingWithoutATokenIsNotAudited(): void {
+        $controller = $this->makeController('member', true);
+        $this->tokenService->method('getTokenForUser')->willReturn(null);
+        $this->tokenService->method('revokeToken')->willReturn(false);
+
+        $controller->revokeToken();
+
+        $this->assertNotAudited();
     }
 
     public function testGetTokenWithAccessReachesTokenLookup(): void {

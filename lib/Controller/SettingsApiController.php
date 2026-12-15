@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace OCA\IntraVox\Controller;
 
 use OCA\IntraVox\AppInfo\Application;
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCA\IntraVox\Constants;
 use OCA\IntraVox\Service\EngagementSettingsService;
 use OCA\IntraVox\Service\PublicationSettingsService;
@@ -53,6 +54,7 @@ class SettingsApiController extends Controller {
         private IUserSession $userSession,
         private LoggerInterface $logger,
         private IL10N $l10n,
+        private AuditLogger $auditLogger,
     ) {
         parent::__construct($appName, $request);
     }
@@ -279,9 +281,11 @@ class SettingsApiController extends Controller {
 
         $this->config->setAppValue('intravox', 'public_share_allow_people', $allow ? 'yes' : 'no');
 
-        $this->logger->info('[ApiController] People-on-public-shares setting changed', [
-            'allowed' => $allow,
-        ]);
+        $this->auditLogger->log(
+            'intravox.public_share_people.updated',
+            $allow ? 'People widgets on public shares were allowed' : 'People widgets on public shares were forbidden',
+            ['allowed' => $allow],
+        );
 
         return new DataResponse([
             'success' => true,

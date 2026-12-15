@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\IntraVox\Controller;
 
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCA\IntraVox\Service\BulkOperationService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -34,7 +35,8 @@ class BulkController extends Controller {
         private BulkOperationService $bulkService,
         private IUserSession $userSession,
         private IGroupManager $groupManager,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private AuditLogger $auditLogger,
     ) {
         parent::__construct($appName, $request);
     }
@@ -133,13 +135,15 @@ class BulkController extends Controller {
 
             $result = $this->bulkService->bulkDelete($pageIds, $deleteChildren);
 
-            $user = $this->userSession->getUser();
-            $this->logger->info('IntraVox Audit: Bulk delete by ' . ($user ? $user->getUID() : 'unknown'), [
-                'pageIds' => $pageIds,
-                'total' => $result->successCount + $result->failCount,
-                'deleted' => $result->successCount,
-                'failed' => $result->failCount
-            ]);
+            $this->auditLogger->log(
+                'intravox.pages.deleted',
+                'Bulk delete of pages %s: %s deleted, %s failed',
+                [
+                    'pageIds' => implode(',', $pageIds),
+                    'deleted' => $result->successCount,
+                    'failed' => $result->failCount,
+                ],
+            );
 
             return new DataResponse(
                 $result->toArray(),
