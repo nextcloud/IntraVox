@@ -500,6 +500,25 @@ IntraVox/
 
 ---
 
+## Audit log
+
+IntraVox writes the following entries to the admin audit log (app `admin_audit`); the operation id is passed along on Nextcloud 36 and later.
+
+| Operation | When it is written |
+|---|---|
+| `intravox.language_content.deleted` | A clean start deleted the content and comments of a language, or an admin removed a language and its content folder |
+| `intravox.orphaned_folder.deleted` | An admin deleted an orphaned Team folder from disk |
+| `intravox.pages.deleted` | An admin ran a bulk delete of pages (not on a dry run) |
+| `intravox.feed_connections.updated` | An admin saved the external feed connections (only their ids are logged) |
+| `intravox.public_share_people.updated` | An admin allowed or forbade People widgets on public shares |
+| `intravox.page_lock.force_released` | An admin force-released another user's edit lock on a page |
+| `intravox.feed_token.created` | A user generated or regenerated their personal feed token (only its scope is logged) |
+| `intravox.feed_token.deleted` | A user revoked their personal feed token |
+| `intravox.telemetry.updated` | An admin turned anonymous telemetry on or off |
+| `intravox.license_key.updated` | An admin saved or cleared the license key (the key itself is never logged) |
+
+---
+
 ## Technical Details
 
 ### Technology Stack

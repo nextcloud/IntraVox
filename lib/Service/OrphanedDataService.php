@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\IntraVox\Service;
 
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCP\IConfig;
 use OCA\IntraVox\Service\GroupFolders\GroupFoldersGateway;
 use OCP\App\IAppManager;
@@ -38,6 +39,7 @@ class OrphanedDataService {
         LanguageService $languageService,
         IAppManager $appManager,
         private IL10N $l10n,
+        private AuditLogger $auditLogger,
         ?GroupFoldersGateway $groupFolders = null
     ) {
         $this->config = $config;
@@ -181,6 +183,11 @@ class OrphanedDataService {
 
             // Delete recursively
             $deletedCount = $this->recursiveDelete($folderPath);
+            $this->auditLogger->log(
+                'intravox.orphaned_folder.deleted',
+                'Orphaned folder %s was deleted with %s items',
+                ['folderId' => $orphanedId, 'deletedItems' => $deletedCount],
+            );
 
             $this->logger->info("[OrphanedData] Cleanup complete. Deleted {$deletedCount} items from folder {$orphanedId}");
 

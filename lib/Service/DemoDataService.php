@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\IntraVox\Service;
 
+use OCA\IntraVox\AuditLog\AuditLogger;
 use OCP\Comments\ICommentsManager;
 use OCP\Files\Folder;
 use OCP\Http\Client\IClientService;
@@ -50,6 +51,7 @@ class DemoDataService {
         LanguageService $languageService,
         IAppManager $appManager,
         private IL10N $l10n,
+        private AuditLogger $auditLogger,
     ) {
         $this->setupService = $setupService;
         $this->clientService = $clientService;
@@ -929,6 +931,11 @@ class DemoDataService {
             // Create fresh minimal content
             $languageFolder = $sharedFolder->newFolder($language);
             $this->logger->info("[CleanStart] Created fresh language folder: {$language}");
+            $this->auditLogger->log(
+                'intravox.language_content.deleted',
+                'Content of language %s was deleted with comments on %s pages',
+                ['language' => $language, 'commentsDeleted' => $commentsDeleted],
+            );
 
             // Generate new unique ID for home page
             $homeUniqueId = 'page-' . (new \OCA\IntraVox\Service\Util\PageIdUtils())->generateUUID();

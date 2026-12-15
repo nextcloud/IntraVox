@@ -257,6 +257,25 @@ abstract class GroupMembershipEvent extends Event {
 class UserAddedEvent extends GroupMembershipEvent {}
 class UserRemovedEvent extends GroupMembershipEvent {}
 
+namespace OCP\Log\Audit;
+
+use OCP\EventDispatcher\Event;
+
+class CriticalActionPerformedEvent extends Event {
+    public function __construct(
+        private string $logMessage,
+        private array $parameters = [],
+        private bool $obfuscateParameters = false,
+        private ?string $operation = null,
+    ) {
+        parent::__construct();
+    }
+    public function getLogMessage(): string { return $this->logMessage; }
+    public function getParameters(): array { return $this->parameters; }
+    public function getObfuscateParameters(): bool { return $this->obfuscateParameters; }
+    public function getOperation(): ?string { return $this->operation; }
+}
+
 namespace OCP\Files\Cache;
 
 use OCP\EventDispatcher\Event;
@@ -612,6 +631,12 @@ interface ISchemaWrapper {
     public function hasTable(string $tableName): bool;
     public function createTable(string $tableName);
     public function getTable(string $tableName);
+}
+
+namespace OCP\DB\QueryBuilder;
+
+interface IQueryBuilder {
+    public const PARAM_DATETIME_MUTABLE = 'datetime';
 }
 
 namespace OCP\Migration;
